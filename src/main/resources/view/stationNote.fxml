@@ -22,7 +22,7 @@
 <AnchorPane prefHeight="679.0" prefWidth="1262.0" stylesheets="@css/signal.css" xmlns="http://javafx.com/javafx/21.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.zhuofan.validator.javafx.controller.SubStationNoteController">
    <SplitPane dividerPositions="0.08497723823975721" orientation="VERTICAL" prefHeight="200.0" prefWidth="160.0" AnchorPane.bottomAnchor="10.0" AnchorPane.leftAnchor="10.0" AnchorPane.rightAnchor="10.0" AnchorPane.topAnchor="10.0">
      <items>
-       <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="179.0" prefWidth="877.0">
+       <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="179.0" prefWidth="877.0" SplitPane.resizableWithParent="false">
             <children>
                 <ComboBox fx:id="substationParam" editable="true" layoutX="26.0" layoutY="10.0" prefWidth="150.0" promptText="变电站" />
                 <DatePicker fx:id="dateParam" layoutX="198.0" layoutY="10.0" prefHeight="35.0" prefWidth="139.0" promptText="日期" />
@@ -76,11 +76,11 @@
                      </ButtonBar>
                   </children>
                </VBox>
-               <ScrollPane fx:id="tablePane" prefHeight="200.0" prefWidth="200.0">
-                 <content>
-                   <AnchorPane minHeight="0.0" minWidth="0.0">
-                        <children>
-                           <TableView fx:id="table" prefHeight="585.0" prefWidth="1242.0" styleClass="striped,dense,bordered">
+<!--               <ScrollPane fx:id="tablePane" prefHeight="200.0" prefWidth="200.0">-->
+<!--                 <content>-->
+<!--                   <AnchorPane minHeight="0.0" minWidth="0.0">-->
+<!--                        <children>-->
+                           <TableView fx:id="table" minHeight="0.0" minWidth="0.0" styleClass="striped,dense,bordered">
                                <columnResizePolicy>
                                    <TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY" />
                                </columnResizePolicy>
@@ -93,10 +93,10 @@
                                    <TableColumn fx:id="commentCol" minWidth="0" prefWidth="306.0" text="备注" />
                                </columns>
                            </TableView>
-                        </children>
-                     </AnchorPane>
-                 </content>
-               </ScrollPane>
+<!--                        </children>-->
+<!--                     </AnchorPane>-->
+<!--                 </content>-->
+<!--               </ScrollPane>-->
             </children>
          </StackPane>
      </items>

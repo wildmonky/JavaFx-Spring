@@ -176,6 +176,8 @@ public class DeviceSignalController extends Control{
         this.dataTable.setFixedCellSize(-1);
         this.dataTable.setEditable(true);
         this.dataTable.setShowRoot(false);
+        // 窗口缩放时列宽不变；空间不足时表格自身出现横向滚动条
+        this.dataTable.setColumnResizePolicy(TreeTableView.UNCONSTRAINED_RESIZE_POLICY);
         this.dataTable.getStyleClass().addAll(Styles.BORDERED, Styles.STRIPED, Styles.DENSE);
         // 绑定数据
         this.dataTable.rootProperty().bind(new SimpleObjectProperty<>(dataRoot));
@@ -277,7 +279,7 @@ public class DeviceSignalController extends Control{
                 addBtn.getStyleClass().addAll(Styles.SMALL, Styles.BUTTON_OUTLINED, Styles.SUCCESS);
                 addBtn.setOnAction(actionEvent -> {
                     SignalNodeProp item = getItem();
-                    deviceSignalModalAndShow(null);
+                    deviceSignalModalAndShow(item);
                 });
 
                 clearBtn.getStyleClass().addAll(Styles.SMALL, Styles.BUTTON_OUTLINED, Styles.DANGER);
@@ -377,7 +379,7 @@ public class DeviceSignalController extends Control{
     }
 
     public static String getDeviceNodeName(DeviceInfoNodeProp item) {
-        return item.getVoltage() + item.getName();
+        return StringUtils.isNotBlank(item.getVoltage()) ? item.getVoltage() + item.getName() : item.getName() ;
     }
     public void searchDeviceInfoTree(DeviceInfoModel param) {
         serviceUtils.asyncRun(
@@ -525,6 +527,9 @@ public class DeviceSignalController extends Control{
         String template = templateFieldInModal.getText();
         String signal = signalFieldInModal.getText();
 
+        if (this.modalData == null) {
+            this.modalData = new DeviceInfoSignal();
+        }
         this.modalData.setSignalType(type);
         this.modalData.setSignalTemplate(template);
         this.modalData.setSignal(signal);

@@ -62,8 +62,6 @@ public class SubStationNoteController extends Control {
 
     // 根容器
     public StackPane rootPane;
-    // 表格容器
-    public ScrollPane tablePane;
     // 弹出框容器
     public VBox modalPane;
     // 弹出框填写内容
@@ -287,7 +285,7 @@ public class SubStationNoteController extends Control {
 
     public void hideModal(ActionEvent event) {
         this.modalType = 0;
-        JavaFxUiUtils.showView(rootPane, tablePane);
+        JavaFxUiUtils.showView(rootPane, table);
     }
 
     public void search(ActionEvent event) {
@@ -451,7 +449,7 @@ public class SubStationNoteController extends Control {
                     if (result != null) {
                         tableData.setAll(result);
                     }
-                    JavaFxUiUtils.showView(rootPane, tablePane);
+                    JavaFxUiUtils.showView(rootPane, table);
                 }
         );
     }
@@ -468,7 +466,7 @@ public class SubStationNoteController extends Control {
                         return;
                     }
 
-                    JavaFxUiUtils.showView(rootPane, tablePane);
+                    JavaFxUiUtils.showView(rootPane, table);
                     this.modalType = 0;
                     search(new ActionEvent(this, this));
                 }

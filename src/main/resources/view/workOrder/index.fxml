@@ -11,7 +11,7 @@
 <AnchorPane prefHeight="679.0" prefWidth="1262.0" stylesheets="@../css/signal.css" xmlns="http://javafx.com/javafx/21.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.zhuofan.validator.javafx.controller.workOrder.IndexController">
    <SplitPane dividerPositions="0.08801213960546282" orientation="VERTICAL" prefHeight="200.0" prefWidth="160.0" AnchorPane.bottomAnchor="10.0" AnchorPane.leftAnchor="10.0" AnchorPane.rightAnchor="10.0" AnchorPane.topAnchor="10.0">
      <items>
-         <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="179.0" prefWidth="877.0">
+         <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="179.0" prefWidth="877.0" SplitPane.resizableWithParent="false">
              <children>
                  <ComboBox fx:id="crewParam" editable="true" layoutX="52.0" layoutY="10.0" prefWidth="150.0" promptText="工作班组" />
                  <ComboBox fx:id="contentParam" editable="true" layoutX="225.0" layoutY="10.0" prefHeight="35.0" prefWidth="321.0" promptText="工作内容类型" />

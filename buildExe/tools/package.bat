@@ -8,7 +8,7 @@ SET "log-file=%tools-dir%package.out"
 SET "version=3.1"
 SET "type=msi"
 ::>=jdk 21
-SET "jpackage=C:\development\enviorment\java\Eclipse Temurin\jdk-21.0.12.1+1\bin\jpackage"
+SET "jpackage=D:\Coding\development\environment\java\Eclipse Temurin\jdk-25.0.4.1+1\bin\jpackage"
 
 :: ===== debug: script dir vs current dir =====
 echo [debug] script dir dp0 = %~dp0 >> "%log-file%"
@@ -82,7 +82,7 @@ IF EXIST "%build-dir%\%app-name%-%version%.%type%" del /Q /F "%build-dir%\%app-n
 
 IF EXIST "%project-dir%\target\exec\app.jar" goto mvn_done
 echo mvn packaging... >> "%log-file%"
-call mvn clean -D"maven.test.skip"=true package -f "%project-dir%\pom.xml" > "%tools-dir%mvn.out" 2>&1
+call mvn clean -D"maven.test.skip"=true -Dexec.skip=true package -f "%project-dir%\pom.xml" > "%tools-dir%mvn.out" 2>&1
 if not exist "%project-dir%\target\exec\app.jar" (
     echo maven package failed, see %tools-dir%mvn.out >> "%log-file%"
     exit /b 2001

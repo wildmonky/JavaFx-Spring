@@ -172,7 +172,25 @@ public class DeviceInfoSignalService {
             signal.setSignalType(template.getType());
             signal.setDeviceInfoId(deviceInfo.getId());
             signal.setSignalTemplate(template.getDesc());
-            signal.setSignal(deviceInfo.getVoltage() + deviceInfo.getName() + template.getContent());
+
+            String templateContent = template.getContent();
+            if (templateContent.contains("xx")) {
+                String name = deviceInfo.getName();
+                String[] args = name.split("_");
+                int startIndex = 0;
+                int argIndex = 0;
+                while(templateContent.indexOf("xx", startIndex) != -1) {
+                    if (argIndex >= args.length) {
+                        break;
+                    }
+                    templateContent = templateContent.replaceFirst("xx", args[argIndex]);
+                    argIndex++;
+                }
+                signal.setSignal(templateContent);
+            } else {
+                signal.setSignal((StringUtils.isNotBlank(deviceInfo.getVoltage()) ? deviceInfo.getVoltage() : "") + deviceInfo.getName() + templateContent);
+            }
+
             signal.setBayName(deviceInfo.getBayName());
             signal.setNormalStatus(template.getNormalStatus());
             signal.setRemoteSignalingType(template.getRemoteSignalingType());

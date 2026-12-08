@@ -528,6 +528,7 @@ public class DeviceListController extends Control{
 
     public void cleanModalData() {
         this.parent = null;
+        this.editNode = null;
         this.modalDeviceName.setText("");
         this.modalDeviceType.getSelectionModel().clearSelection();
         this.modalVoltageLevel.getSelectionModel().clearSelection();

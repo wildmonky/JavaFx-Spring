@@ -378,7 +378,7 @@ public class SignalTemplateController extends Control {
     }
 
     public void hideSignalDetailModal(ActionEvent actionEvent) {
-        JavaFxUiUtils.showView(templateDetailStackPane, tableModal);
+        JavaFxUiUtils.showView(templateDetailStackPane, table);
     }
 
     public void saveTemplateDetail(ActionEvent actionEvent) {
@@ -407,7 +407,7 @@ public class SignalTemplateController extends Control {
                         JavaFxUiUtils.alertMessage(Alert.AlertType.ERROR, err.getMessage(), Duration.seconds(5));
                         return;
                     }
-                    JavaFxUiUtils.showView(templateDetailStackPane, tableModal);
+                    JavaFxUiUtils.showView(templateDetailStackPane, table);
                     searchSignalDetail(actionEvent);
                     hideSignalDetailModal(actionEvent);
                 }
