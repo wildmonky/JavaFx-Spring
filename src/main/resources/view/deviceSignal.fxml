@@ -51,6 +51,7 @@
                            <TextField fx:id="searchParamTypeName" prefHeight="35.0" prefWidth="177.0" promptText="信息类型名称" />
                            <TextField fx:id="searchParamTemplate" prefHeight="35.0" prefWidth="211.0" promptText="规范信息描述" />
                            <Region minWidth="10.0" HBox.hgrow="ALWAYS" />
+                           <Button fx:id="recalcSortButton" onAction="#recalcSortIndex" prefHeight="31.0" prefWidth="108.0" styleClass="accent, button-outlined, btn, btn-primary" text="重置序号" />
                            <Button fx:id="searchSignalButton" mnemonicParsing="false" onAction="#searchSignal" prefHeight="31.0" prefWidth="108.0" styleClass="accent, btn, btn-primary" text="查询规范" />
                            <Button fx:id="exportSignalButton" mnemonicParsing="false" onAction="#exportSignal" prefHeight="31.0" prefWidth="71.0" styleClass="success, btn, btn-primary" text="导出" />
                         </children>
@@ -60,14 +61,15 @@
                            <ModalPane fx:id="modal" />
                            <TreeTableView fx:id="dataTable" minHeight="0.0" minWidth="0.0">
                               <columns>
+                                 <TreeTableColumn fx:id="operationCol" minWidth="200.0" prefWidth="320.0" text="操作" />
+                                 <TreeTableColumn fx:id="sortCol" minWidth="50.0" prefWidth="50.0" text="序号" />
                                  <TreeTableColumn fx:id="nameCol" minWidth="80.0" prefWidth="155.0" text="设备名称" />
                                  <TreeTableColumn fx:id="typeCol" minWidth="90.0" prefWidth="184.0" text="信息类型名称" />
-                                 <TreeTableColumn fx:id="templateCol" minWidth="120.0" prefWidth="321.0" text="规范信息描述" />
                                  <TreeTableColumn fx:id="signalCol" minWidth="90.0" prefWidth="169.0" text="规范信息" />
                                  <TreeTableColumn fx:id="bayNameCol" minWidth="70.0" prefWidth="120.0" text="间隔" />
                                  <TreeTableColumn fx:id="normalStatusCol" minWidth="70.0" prefWidth="110.0" text="信号常态" />
                                  <TreeTableColumn fx:id="remoteSignalingTypeCol" minWidth="80.0" prefWidth="120.0" text="遥信类型" />
-                                 <TreeTableColumn fx:id="operationCol" minWidth="150.0" prefWidth="240.0" text="操作" />
+                                 <TreeTableColumn fx:id="templateCol" minWidth="120.0" prefWidth="321.0" text="规范信息描述" />
                               </columns>
                               <padding>
                                  <Insets bottom="10.0" />

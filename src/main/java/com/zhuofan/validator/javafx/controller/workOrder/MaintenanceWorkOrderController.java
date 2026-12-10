@@ -1,20 +1,28 @@
 package com.zhuofan.validator.javafx.controller.workOrder;
 
 import com.dlsc.gemsfx.ExpandingTextArea;
+import com.zhuofan.validator.javafx.utils.JavaFxUiUtils;
 import com.zhuofan.validator.spring.model.AutomaticMaintenanceWorkOrderModel;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Control;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.stage.FileChooser;
+import javafx.util.Duration;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Controller;
 
 import java.io.File;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
@@ -162,6 +170,13 @@ public class MaintenanceWorkOrderController extends Control {
     @Getter
     private File selectedFile;
 
+    /**
+     * {@link IndexController#contentParam}
+     */
+    public String contentType;
+
+    private final Pattern VOLTAGE_PATTERN = Pattern.compile("(\\d+)(?<unit>[kK])?[vV]");
+
     @FXML
     public void initialize() {
 
@@ -183,6 +198,69 @@ public class MaintenanceWorkOrderController extends Control {
             }
             file.setText(name);
         });
+
+        // 判断与 IndexController.contentParam 中是否存在电压冲突
+        workLocation.valueProperty().addListener((obs, oldVal, newVal) -> {
+            contentTypeAndWorkLocationVoltageCheck(newVal);
+//            if (StringUtils.isBlank(newVal)) {
+//                return;
+//            }
+//
+//            Integer voltage1 = parseVoltage(newVal);
+//            Integer voltage2 = parseVoltage(contentType);
+//
+//            if (voltage1 == null || voltage2 == null || Objects.equals(voltage1, voltage2)) {
+//                return;
+//            }
+//
+//            Platform.runLater(() -> {
+//                // ★ 避免在同一次选择事件里改另一个 ComboBox
+//                workLocation.getSelectionModel().clearSelection();
+//                JavaFxUiUtils.alertMessage(Alert.AlertType.WARNING, contentType + "中电压与" + newVal + "中电压要保持一致", Duration.seconds(5));
+//                workLocation.setValue(null);
+//            });
+        });
+    }
+
+    public boolean contentTypeAndWorkLocationVoltageCheck(String location) {
+        if (StringUtils.isBlank(location)) {
+            return false;
+        }
+
+        Integer voltage1 = parseVoltage(location);
+        Integer voltage2 = parseVoltage(contentType);
+
+        if (voltage1 == null || voltage2 == null || Objects.equals(voltage1, voltage2)) {
+            return true;
+        }
+
+        Platform.runLater(() -> {
+            // ★ 避免在同一次选择事件里改另一个 ComboBox
+            workLocation.getSelectionModel().clearSelection();
+            JavaFxUiUtils.alertMessage(Alert.AlertType.WARNING, contentType + "中电压与" + location + "中的电压要保持一致", Duration.seconds(5));
+            workLocation.setValue(null);
+        });
+
+        return false;
+    }
+
+    /**
+     * 解析出文本中的第一个电压
+     * @param text
+     * @return 电压 单位 v
+     */
+    public Integer parseVoltage(String text) {
+        if (text == null) {
+            return null;
+        }
+        Matcher matcher = VOLTAGE_PATTERN.matcher(text);
+        if (matcher.find()) {
+            String num = matcher.group(1);
+            String unit = matcher.group("unit");
+            return Integer.parseInt(num) * (StringUtils.isNotBlank(unit) ? 1000 : 1);
+        }
+
+        return null;
     }
 
     public AutomaticMaintenanceWorkOrderModel getData() {

@@ -11,7 +11,7 @@ buildExe/history
 *.ipr
 buildExe/*.msi
 .mvn
-/db
+/db1
 /log
 /logs
 mvnw

@@ -8,9 +8,13 @@ import com.zhuofan.validator.spring.mapper.DeviceInfoMapper;
 import com.zhuofan.validator.spring.mapper.SignalTemplateMapper;
 import com.zhuofan.validator.spring.model.DeviceInfoModel;
 import com.zhuofan.validator.spring.model.TreeNode;
+import com.zhuofan.validator.spring.utils.TreeNodeUtils;
 import jakarta.annotation.Resource;
 import javafx.scene.control.CheckBoxTreeItem;
 import javafx.scene.control.TreeItem;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.Setter;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -145,6 +149,102 @@ public class DeviceInfoService {
                 .eq(param.getId() != null, SignalTemplate::getId, param.getId())
                 .like(StringUtils.isNotBlank(param.getName()), SignalTemplate::getName, param.getName())
         );
+    }
+
+    /**
+     * 移动到固定位置
+     * @param deviceInfoId 设备信息id
+     * @param targetSortIndex 目标索引位置
+     */
+    public void moveTo(String deviceInfoId, Integer targetSortIndex) {
+        if (StringUtils.isBlank(deviceInfoId)) {
+            return;
+        }
+
+        if (targetSortIndex != null) {
+            // 已存在对应的sortIndex
+            boolean existsSame = deviceInfoMapper.exists(Wrappers.<DeviceInfo>lambdaQuery().eq(DeviceInfo::getSortIndex, targetSortIndex));
+            if (existsSame) {
+                // 所有 >= targetSortIndex的值加一
+                deviceInfoMapper.sortIndexEqualOrAfterWhichPlusOne(targetSortIndex);
+            }
+        }
+
+        deviceInfoMapper.update(Wrappers.<DeviceInfo>lambdaUpdate()
+                .set(DeviceInfo::getSortIndex, targetSortIndex)
+                .eq(DeviceInfo::getId, deviceInfoId)
+        );
+    }
+
+    /**
+     * 上移/下移
+     *
+     * @param deviceInfoId 设备信息id
+     * @param originSortIndex 原索引id
+     * @param up true-上移；false-下移
+     */
+    public void moveUpOrDown(String deviceInfoId, int originSortIndex, boolean up) {
+        DeviceInfo target = up ? deviceInfoMapper.searchPreviousOne(originSortIndex) : deviceInfoMapper.searchLastOne(originSortIndex);
+
+        if (target == null) {
+            return;
+        }
+
+        List<SortIndexResetModel> list = new ArrayList<>();
+        list.add(new SortIndexResetModel(target.getId(), originSortIndex));
+        list.add(new SortIndexResetModel(deviceInfoId, target.getSortIndex()));
+        deviceInfoMapper.updateSortIndex(list);
+    }
+
+    /**
+     * 重计算所有的排序
+     */
+    public void recalcSortIndex() {
+        List<TreeNode<DeviceInfoModel>> deviceTrees = findDevices(null);
+        List<DeviceInfo> devices = new ArrayList<>();
+
+        for (TreeNode<DeviceInfoModel> deviceTree : deviceTrees) {
+            List<DeviceInfoModel> deviceInfos = TreeNodeUtils.extractNodeFromTree(deviceTree);
+            deviceInfos = deviceInfos.stream().filter(e -> e != null && e.getSignalTemplateId() != null)
+                    .sorted((e1,e2) -> {
+                        Integer index1 = e1.getSortIndex();
+                        Integer index2 = e2.getSortIndex();
+
+                        // null last
+                        if (index1 == null && index2 == null) {
+                            return 0;
+                        }
+
+                        if (index1 == null) {
+                            return 1;
+                        }
+
+                        if (index2 == null) {
+                            return -1;
+                        }
+
+                        return Integer.compare(index1, index2);
+                    }).toList();
+            devices.addAll(deviceInfos);
+        }
+
+        int start = 1;
+        for (DeviceInfo device : devices) {
+            device.setSortIndex(start++);
+        }
+
+        deviceInfoMapper.updateById(devices, 500);
+    }
+
+    @Getter
+    @Setter
+    @AllArgsConstructor
+    public static class SortIndexResetModel {
+
+        private String id;
+
+        private Integer sortIndex;
+
     }
 
 }

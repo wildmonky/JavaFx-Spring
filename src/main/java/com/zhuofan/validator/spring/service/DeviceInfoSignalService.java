@@ -8,20 +8,31 @@ import com.zhuofan.validator.spring.entity.SignalTemplateDetail;
 import com.zhuofan.validator.spring.mapper.*;
 import com.zhuofan.validator.spring.model.SignalModel;
 import com.zhuofan.validator.spring.model.TreeNode;
+import com.zhuofan.validator.spring.utils.TreeNodeUtils;
 import jakarta.annotation.Resource;
 import javafx.collections.FXCollections;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class DeviceInfoSignalService {
 
@@ -40,12 +51,17 @@ public class DeviceInfoSignalService {
     @Resource
     private SignalTemplateDetailMapper signalTemplateDetailMapper;
 
+    @Value("${common.temporary_path}")
+    private String temporaryDirectory;
+
     public List<TreeNode<SignalModel>> searchSignalTreeByDeviceInfoIds(List<String> deviceInfoIds) {
         if (CollectionUtils.isEmpty(deviceInfoIds)) {
             return Collections.emptyList();
         }
 
-        Map<String, String> deviceInfoMap = deviceInfoMapper.selectList(Wrappers.<DeviceInfo>lambdaQuery().in(DeviceInfo::getId, deviceInfoIds)).stream().collect(Collectors.toMap(DeviceInfo::getId, DeviceInfo::getName));
+        Map<String, DeviceInfo> deviceInfoMap = deviceInfoMapper.selectList(Wrappers.<DeviceInfo>lambdaQuery()
+                .in(DeviceInfo::getId, deviceInfoIds)).stream()
+                .collect(Collectors.toMap(DeviceInfo::getId, e -> e, (e1,e2) -> e2));
         List<DeviceInfoSignal> deviceInfoSignals = mapper.selectList(Wrappers.<DeviceInfoSignal>lambdaQuery().in(DeviceInfoSignal::getDeviceInfoId, deviceInfoIds));
 
         return buildTree(deviceInfoMap, deviceInfoSignals);
@@ -56,7 +72,9 @@ public class DeviceInfoSignalService {
             return Collections.emptyList();
         }
 
-        Map<String, String> deviceInfoMap = deviceInfoMapper.selectList(Wrappers.<DeviceInfo>lambdaQuery().in(DeviceInfo::getId, deviceInfoIds)).stream().collect(Collectors.toMap(DeviceInfo::getId, DeviceInfo::getName));
+        Map<String, DeviceInfo> deviceInfoMap = deviceInfoMapper.selectList(Wrappers.<DeviceInfo>lambdaQuery()
+                .in(DeviceInfo::getId, deviceInfoIds)).stream()
+                .collect(Collectors.toMap(DeviceInfo::getId, e -> e, (e1,e2) -> e2));
         List<DeviceInfoSignal> deviceInfoSignals;
         if (deviceInfoSignal == null) {
             deviceInfoSignals = mapper.selectList(Wrappers.<DeviceInfoSignal>lambdaQuery().in(DeviceInfoSignal::getDeviceInfoId, deviceInfoIds));
@@ -71,12 +89,12 @@ public class DeviceInfoSignalService {
         return buildTree(deviceInfoMap, deviceInfoSignals);
     }
 
-    public List<TreeNode<SignalModel>> buildTree(Map<String, String> deviceInfoMap, List<DeviceInfoSignal> deviceInfoSignals) {
+    public List<TreeNode<SignalModel>> buildTree(Map<String, DeviceInfo> deviceInfoMap, List<DeviceInfoSignal> deviceInfoSignals) {
         List<TreeNode<SignalModel>> reList = new ArrayList<>();
 
         Map<String, List<DeviceInfoSignal>> deviceSignalMap = deviceInfoSignals.stream().collect(Collectors.groupingBy(DeviceInfoSignal::getDeviceInfoId));
 
-        for (Map.Entry<String, String> entry : deviceInfoMap.entrySet()) {
+        for (Map.Entry<String, DeviceInfo> entry : deviceInfoMap.entrySet()) {
             String deviceId = entry.getKey();
             List<DeviceInfoSignal> signals = deviceSignalMap.get(deviceId);
 
@@ -84,7 +102,9 @@ public class DeviceInfoSignalService {
 
             SignalModel deviceNode = new SignalModel();
             deviceNode.setDeviceInfoId(entry.getKey());
-            deviceNode.setDeviceName(entry.getValue());
+            DeviceInfo deviceInfo = entry.getValue();
+            deviceNode.setDeviceName(deviceInfo.getName());
+            deviceNode.setSortIndex(deviceInfo.getSortIndex());
             child.setSelf(deviceNode);
             child.setChildren(FXCollections.observableArrayList());
 
@@ -208,56 +228,121 @@ public class DeviceInfoSignalService {
         return signalMapper.insertOrUpdate(deviceInfoSignal);
     }
 
+//    public void exportDeviceSignals(Collection<String> deviceInfoIds, OutputStream outputStream) {
+//
+//        if (CollectionUtils.isEmpty(deviceInfoIds)) {
+//            return;
+//        }
+//
+//        List<DeviceInfo> deviceInfos = deviceInfoMapper.selectList(Wrappers.<DeviceInfo>lambdaQuery().in(DeviceInfo::getId, deviceInfoIds));
+//        if (CollectionUtils.isEmpty(deviceInfoIds)) {
+//            return;
+//        }
+//        Map<String, DeviceInfo> deviceInfoIdMap = deviceInfos.stream().collect(Collectors.toMap(DeviceInfo::getId, e -> e));
+//
+//        List<DeviceInfoSignal> deviceInfoSignals = signalMapper.selectList(Wrappers.<DeviceInfoSignal>lambdaQuery().in(DeviceInfoSignal::getDeviceInfoId, deviceInfoIds));
+//        Map<String, List<DeviceInfoSignal>> deviceSignalMap = deviceInfoSignals.stream().collect(Collectors.groupingBy(DeviceInfoSignal::getDeviceInfoId));
+//
+//        try (XSSFWorkbook workbook = new XSSFWorkbook()){
+//            for (Map.Entry<String, DeviceInfo> entry : deviceInfoIdMap.entrySet()) {
+//                DeviceInfo deviceInfo = entry.getValue();
+//                XSSFSheet sheet = workbook.createSheet(deviceInfo.getName());
+//
+//                int rowIndex = 0;
+//                // 首行
+//                XSSFRow row = sheet.createRow(rowIndex++);
+//                row.createCell(0, CellType.STRING).setCellValue("点号");
+//                row.createCell(1, CellType.STRING).setCellValue("信号名称");
+//                row.createCell(2, CellType.STRING).setCellValue("间隔");
+//                row.createCell(3, CellType.STRING).setCellValue("信号常态");
+//                row.createCell(4, CellType.STRING).setCellValue("遥信类型");
+//
+//                // 设置列宽
+//                sheet.setColumnWidth(0, 8 * 256);
+//                sheet.setColumnWidth(1, 90 * 256);
+//                sheet.setColumnWidth(2, 30 * 256);
+//                sheet.setColumnWidth(3, 15 * 256);
+//                sheet.setColumnWidth(4, 20 * 256);
+//
+//                List<DeviceInfoSignal> signals = deviceSignalMap.get(entry.getKey());
+//                if (CollectionUtils.isEmpty(signals)) {
+//                    continue;
+//                }
+//
+//                int num = 1;
+//                for (DeviceInfoSignal signal : signals) {
+//                    XSSFRow dataRow = sheet.createRow(rowIndex++);
+//                    dataRow.createCell(0).setCellValue(num++);
+//                    dataRow.createCell(1).setCellValue(signal.getSignal());
+//                    dataRow.createCell(2).setCellValue(signal.getBayName());
+//                    dataRow.createCell(3).setCellValue(signal.getNormalStatus());
+//                    dataRow.createCell(4).setCellValue(signal.getRemoteSignalingType());
+//                }
+//            }
+//
+//            workbook.write(outputStream);
+//        } catch (Exception ignore) {}
+//    }
+
     public void exportDeviceSignals(Collection<String> deviceInfoIds, OutputStream outputStream) {
 
         if (CollectionUtils.isEmpty(deviceInfoIds)) {
             return;
         }
 
-        List<DeviceInfo> deviceInfos = deviceInfoMapper.selectList(Wrappers.<DeviceInfo>lambdaQuery().in(DeviceInfo::getId, deviceInfoIds));
-        if (CollectionUtils.isEmpty(deviceInfoIds)) {
-            return;
+        List<SignalModel> signalExportlList = new ArrayList<>();
+        List<TreeNode<SignalModel>> treeNodes = searchSignalTreeByDeviceInfoIdsAndSignal(deviceInfoIds.stream().toList(), null);
+
+        for (TreeNode<SignalModel> treeNode : treeNodes) {
+            signalExportlList.addAll(TreeNodeUtils.extractNodeFromTree(treeNode));
         }
-        Map<String, DeviceInfo> deviceInfoIdMap = deviceInfos.stream().collect(Collectors.toMap(DeviceInfo::getId, e -> e));
 
-        List<DeviceInfoSignal> deviceInfoSignals = signalMapper.selectList(Wrappers.<DeviceInfoSignal>lambdaQuery().in(DeviceInfoSignal::getDeviceInfoId, deviceInfoIds));
-        Map<String, List<DeviceInfoSignal>> deviceSignalMap = deviceInfoSignals.stream().collect(Collectors.groupingBy(DeviceInfoSignal::getDeviceInfoId));
+        // 按序号排序
+        signalExportlList = signalExportlList.stream().filter(e -> e != null && StringUtils.isNotBlank(e.getId())).sorted((e1,e2) -> {
+            int s1 = e1.getSortIndex() == null ? Integer.MAX_VALUE : e1.getSortIndex();
+            int s2 = e2.getSortIndex() == null ? Integer.MAX_VALUE : e2.getSortIndex();
+            return s1 - s2;
+        }).toList();
 
-        try (XSSFWorkbook workbook = new XSSFWorkbook()){
-            for (Map.Entry<String, DeviceInfo> entry : deviceInfoIdMap.entrySet()) {
-                DeviceInfo deviceInfo = entry.getValue();
-                XSSFSheet sheet = workbook.createSheet(deviceInfo.getName());
-
-                int rowIndex = 0;
-                // 首行
-                XSSFRow row = sheet.createRow(rowIndex++);
-                row.createCell(0, CellType.STRING).setCellValue("点号");
-                row.createCell(1, CellType.STRING).setCellValue("信号名称");
-                row.createCell(2, CellType.STRING).setCellValue("间隔");
-                row.createCell(3, CellType.STRING).setCellValue("信号常态");
-                row.createCell(4, CellType.STRING).setCellValue("遥信类型");
-
-                // 设置列宽
-                sheet.setColumnWidth(0, 8 * 256);
-                sheet.setColumnWidth(1, 90 * 256);
-                sheet.setColumnWidth(2, 30 * 256);
-                sheet.setColumnWidth(3, 15 * 256);
-                sheet.setColumnWidth(4, 20 * 256);
-
-                List<DeviceInfoSignal> signals = deviceSignalMap.get(entry.getKey());
-                if (CollectionUtils.isEmpty(signals)) {
-                    continue;
+        ClassPathResource templateExcel = new ClassPathResource("exportTemplate/device_signal_template.xlsx");
+        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm-ss");
+        File tempDirectory = Paths.get(temporaryDirectory).toFile();
+        if (!tempDirectory.exists()) {
+            try {
+                if (tempDirectory.mkdirs()) {
+                    log.info("{}，临时文件夹创建失败", tempDirectory);
+                } else {
+                    throw new RuntimeException(temporaryDirectory + "，临时文件夹创建失败");
                 }
+            } catch (Exception e) {
+                throw new RuntimeException(temporaryDirectory + "，临时文件夹创建失败", e);
+            }
+        }
+        Path targetPath = Paths.get(temporaryDirectory, LocalDateTime.now().format(dateTimeFormatter) + ".xlsx");
+        try {
+            Files.copy(templateExcel.getInputStream(), targetPath);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
 
-                int num = 1;
-                for (DeviceInfoSignal signal : signals) {
-                    XSSFRow dataRow = sheet.createRow(rowIndex++);
-                    dataRow.createCell(0).setCellValue(num++);
-                    dataRow.createCell(1).setCellValue(signal.getSignal());
-                    dataRow.createCell(2).setCellValue(signal.getBayName());
-                    dataRow.createCell(3).setCellValue(signal.getNormalStatus());
-                    dataRow.createCell(4).setCellValue(signal.getRemoteSignalingType());
-                }
+        int dataStartRow = 2;
+        int num = 1;
+        try (XSSFWorkbook workbook = new XSSFWorkbook(targetPath.toFile())){
+            XSSFSheet sheet = workbook.getSheetAt(0);
+//            // 设置列宽
+//            sheet.setColumnWidth(0, 8 * 256);
+//            sheet.setColumnWidth(1, 90 * 256);
+//            sheet.setColumnWidth(2, 30 * 256);
+//            sheet.setColumnWidth(3, 15 * 256);
+//            sheet.setColumnWidth(4, 20 * 256);
+
+            for (SignalModel signal : signalExportlList) {
+                XSSFRow dataRow = sheet.createRow(dataStartRow++);
+                dataRow.createCell(0).setCellValue(num++);
+                dataRow.createCell(1).setCellValue(signal.getSignal());
+                dataRow.createCell(2).setCellValue(signal.getBayName());
+                dataRow.createCell(3).setCellValue(signal.getNormalStatus());
+                dataRow.createCell(4).setCellValue(signal.getRemoteSignalingType());
             }
 
             workbook.write(outputStream);

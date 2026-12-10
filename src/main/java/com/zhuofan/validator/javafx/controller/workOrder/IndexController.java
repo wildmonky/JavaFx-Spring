@@ -7,6 +7,7 @@ import com.zhuofan.validator.javafx.utils.JavaFxServiceUtils;
 import com.zhuofan.validator.javafx.utils.JavaFxUiUtils;
 import com.zhuofan.validator.spring.model.AutomaticMaintenanceWorkOrderModel;
 import jakarta.annotation.Resource;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -469,17 +470,35 @@ public class IndexController extends Control {
                 controller.workContent.setText(null);
                 return;
             }
+            controller.contentType = newVal;
             controller.workContent.setText(workContent.getContent());
+            Platform.runLater(() -> {          // ★ 避免在同一次选择事件里改另一个 ComboBox
+                controller.workLocation.getSelectionModel().clearSelection();
+            });
         });
     }
 
     public void build(ActionEvent event) {
+
+        String workLocation = controller.workLocation.getValue();
+        if (StringUtils.isBlank(workLocation)) {
+            JavaFxUiUtils.alertMessage(Alert.AlertType.ERROR, "工作地点不能为空", Duration.seconds(5));
+            return;
+        }
+        if (!controller.contentTypeAndWorkLocationVoltageCheck(workLocation)) {
+            return;
+        }
+
         String factory = factoryParam.getSelectionModel().getSelectedItem();
         if (StringUtils.isBlank(factory) || Objects.equals(factory, "无")) {
             controller.comment.setText("1.已核实无供应商技术人员；\n" +
                     "2.使用“四专设备”进行维护。");
         } else {
             String factoryMember = this.factoryMember.getText();
+            if (StringUtils.isBlank(factoryMember)) {
+                JavaFxUiUtils.alertMessage(Alert.AlertType.ERROR, "已选择厂家" + factory + "但未填写厂家人员，请补充", Duration.seconds(5));
+                return;
+            }
             controller.comment.setText("1.已核实" + factory + "公司技术人员" + factoryMember + "在白名单内；\n" +
                     "2.使用“四专设备”进行维护；\n" +
                     "3.进站供应商技术人员手机、手表、移动介质等统一管控，调试过程全程现场监护。");

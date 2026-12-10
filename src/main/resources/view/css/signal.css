@@ -14,6 +14,13 @@
     -fx-padding: 0 8px 0 8px; /* 上下 0，左右保留一些间距 */
 }
 
+.table-row-cell {
+    -fx-padding: 0;
+}
+.table-cell {
+    -fx-padding: 0 8px 0 8px; /* 上下 0，左右保留一些间距 */
+}
+
 /*.tree-table-cell {*/
 /*    -fx-wrap-text: true;*/
 /*}*/

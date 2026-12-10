@@ -5,7 +5,6 @@ import com.zhuofan.validator.javafx.utils.win.JavaFxKeyBoardUtils;
 import com.zhuofan.validator.javafx.utils.JavaFxLoadUtils;
 import com.zhuofan.validator.javafx.preloader.AppProgressNotification;
 import com.zhuofan.validator.javafx.preloader.AppReadyPreloaderNotification;
-import com.zhuofan.validator.javafx.utils.win.KeyboardDetector;
 import com.zhuofan.validator.spring.MainApplication;
 import javafx.animation.FadeTransition;
 import javafx.application.Application;
@@ -88,7 +87,8 @@ public class JavaFxApplication extends Application {
     @Override
     public void start(Stage stage) throws Exception {
 //        stage.setOnShown(e -> GUI.openToolStage(stage, getHostServices()));
-        stage.setTitle("遥信规范检测工具");
+        // 工具名称
+        stage.setTitle("班组表单管理工具");
         if (image != null) {
             stage.getIcons().add(image);
         }

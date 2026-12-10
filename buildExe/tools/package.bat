@@ -98,6 +98,7 @@ echo jpackaging... >> "%log-file%"
     --input "%project-dir%\target\exec" --main-jar app.jar ^
     --icon "%project-dir%\src\main\resources\lizi.ico" ^
     --dest "%build-dir%" --temp "%build-dir%\temp\rule-validator" ^
+    --java-options "--add-opens=org.apache.poi.ooxml/org.apache.poi.xssf.streaming=fesod.sheet" ^
     --win-dir-chooser ^
     --win-shortcut ^
     --win-per-user-install >> "%tools-dir%jpackage.out" 2>&1

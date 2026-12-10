@@ -7,6 +7,7 @@ import com.zhuofan.validator.javafx.utils.JavaFxServiceUtils;
 import com.zhuofan.validator.javafx.utils.JavaFxUiUtils;
 import com.zhuofan.validator.javafx.properties.DeviceInfoNodeProp;
 import com.zhuofan.validator.javafx.properties.SignalNodeProp;
+import com.zhuofan.validator.javafx.utils.TreeItemUtils;
 import com.zhuofan.validator.spring.service.SignalService;
 import com.zhuofan.validator.spring.entity.DeviceInfo;
 import com.zhuofan.validator.spring.entity.DeviceInfoSignal;
@@ -15,6 +16,7 @@ import com.zhuofan.validator.spring.model.SignalModel;
 import com.zhuofan.validator.spring.service.DeviceInfoService;
 import com.zhuofan.validator.spring.service.DeviceInfoSignalService;
 import jakarta.annotation.Resource;
+import javafx.application.Platform;
 import javafx.beans.property.SimpleListProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ChangeListener;
@@ -22,6 +24,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -36,6 +39,7 @@ import javafx.scene.text.Text;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.util.Duration;
+import javafx.util.StringConverter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -48,10 +52,31 @@ import java.io.File;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.function.Consumer;
 
 @Slf4j
 @Controller
-public class DeviceSignalController extends Control{
+public class DeviceSignalController {
+
+    /** 序号列的 Number <-> String 转换，空/非法输入按 0 处理 */
+    private static final StringConverter<Number> NUMBER_CONVERTER = new StringConverter<>() {
+        @Override
+        public String toString(Number value) {
+            return value == null ? "" : String.valueOf(value.intValue());
+        }
+
+        @Override
+        public Number fromString(String text) {
+            if (StringUtils.isBlank(text)) {
+                return null;
+            }
+            try {
+                return Integer.parseInt(text.trim());
+            } catch (NumberFormatException e) {
+                return 0;
+            }
+        }
+    };
 
     // 设备查询参数
     public ComboBox<String> voltageLevelSelector;
@@ -75,6 +100,7 @@ public class DeviceSignalController extends Control{
     // 信号表格
     public TreeTableView<SignalNodeProp> dataTable;
     // 信号列
+    public TreeTableColumn<SignalNodeProp, Number> sortCol;
     public TreeTableColumn<SignalNodeProp, String> nameCol;
     public TreeTableColumn<SignalNodeProp, String> typeCol;
     public TreeTableColumn<SignalNodeProp, String> templateCol;
@@ -93,6 +119,7 @@ public class DeviceSignalController extends Control{
     public TextField bayInModal;
     public ComboBox<String> normalStatusInModal;
     public ComboBox<String> remoteSignalingTypeInModal;
+    public Button recalcSortButton;
 
     private DeviceInfoSignal modalData;
 
@@ -165,10 +192,55 @@ public class DeviceSignalController extends Control{
             return cell;
         });
 
+        // 重置序号按钮初始化
+        Tooltip tooltip = new Tooltip();
+        tooltip.setContentDisplay(ContentDisplay.TOP);
+        tooltip.setText("按原顺序，重设序号，从1开始排序");
+        recalcSortButton.hoverProperty().addListener((observable, oldValue, newValue) -> {
+            if (Objects.equals(oldValue, newValue)) {
+                return;
+            }
+
+            if (newValue) {
+                Bounds b = recalcSortButton.localToScreen(recalcSortButton.getBoundsInLocal());
+                if (b != null) {
+                    // 注意：Tooltip 只能在窗口已经显示后 show，初始化阶段要放到 runLater 里
+                    Platform.runLater(() -> tooltip.show(recalcSortButton, b.getMinX(), b.getMaxY() + 4));
+                }
+            } else {
+                tooltip.hide();
+            }
+        });
+
         // 表格初始化
         initTable();
-        searchDeviceInfoTree(null);
+        // 设备列表树初始化
+        searchDeviceInfoTree(null, root -> {
+            // 选中所有信号模板部位空的设备
+            TreeItemUtils.selectEveryMatchConditionInTreeView(this.deviceTreeData, treeItem -> {
+                DeviceInfoNodeProp value = treeItem.getValue();
+                if (value == null) {
+                    return;
+                }
 
+                if (StringUtils.isBlank(value.getSignalTemplateId())) {
+                    return;
+                }
+
+                int row = this.deviceTreeView.getRow(treeItem);
+                if (row == -1) {
+                    TreeItemUtils.expandParents(treeItem);
+                }
+
+                if (treeItem instanceof CheckBoxTreeItem<DeviceInfoNodeProp>) {
+                    ((CheckBoxTreeItem<DeviceInfoNodeProp>) treeItem).setSelected(true);
+                    selectedDeviceIds.add(value.getId());
+                }
+            });
+
+            // 信号列表初始化
+            searchSignal(new ActionEvent());
+        });
         this.signalModal = initSignalModal();
     }
 
@@ -182,28 +254,64 @@ public class DeviceSignalController extends Control{
         // 绑定数据
         this.dataTable.rootProperty().bind(new SimpleObjectProperty<>(dataRoot));
 
+        // 序号列：绑定 sortIndexProp，双击进入编辑，回车/失焦提交
+        this.sortCol.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn(NUMBER_CONVERTER));
+        this.sortCol.setCellValueFactory(cellData -> {
+            SignalNodeProp prop = cellData.getValue().getValue();
+            return prop == null || prop.getDeviceName() == null || prop.getSortIndexProp().getValue() == 0 ? null : prop.getSortIndexProp();
+        });
+        this.sortCol.setOnEditCommit(event -> {
+            SignalNodeProp data = event.getRowValue().getValue();
+            if (data == null || StringUtils.isBlank(data.getDeviceName())) {
+                return;
+            }
+
+            Number newValue = event.getNewValue();
+            Integer newIndex = newValue == null ? null : newValue.intValue();
+            if (newIndex != null && newIndex <= 0) {
+                JavaFxUiUtils.alertMessage(Alert.AlertType.ERROR, "只能输入数字，且必须大于0", Duration.seconds(3));
+                return;
+            }
+
+            // 设备节点上 id 即 device_info.id；信号节点上要用 deviceInfoId
+            String deviceInfoId = StringUtils.isNotBlank(data.getDeviceInfoId()) ? data.getDeviceInfoId() : data.getId();
+            serviceUtils.asyncRun(
+                    () -> {
+                        deviceInfoService.moveTo(deviceInfoId, newIndex);
+                        return true;
+                    },
+                    (result, err) -> {
+                        if (err != null) {
+                            JavaFxUiUtils.alertMessage(Alert.AlertType.ERROR, err.getMessage(), Duration.seconds(5));
+                        }
+                        // 重新查询，让顺序号按新排序刷新
+                        searchSignal(new ActionEvent(this, dataTable));
+                    }
+            );
+        });
+
         this.nameCol.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn());
         this.nameCol.setCellValueFactory(cellData -> {
             SignalNodeProp value = cellData.getValue().getValue();
-            return value == null ? null : value.getDeviceNameProperty();
+            return value == null ? null : value.getDeviceNameProp();
         });
 
         this.typeCol.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn());
         this.typeCol.setCellValueFactory(cellData -> {
             SignalNodeProp value = cellData.getValue().getValue();
-            return value == null ? null : value.getTypeProperty();
+            return value == null ? null : value.getTypeProp();
         });
 
         this.templateCol.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn());
         this.templateCol.setCellValueFactory(cellData -> {
             SignalNodeProp value = cellData.getValue().getValue();
-            return value == null ? null : value.getTemplateProperty();
+            return value == null ? null : value.getTemplateProp();
         });
 
         this.signalCol.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn());
         this.signalCol.setCellValueFactory(cellData -> {
             SignalNodeProp value = cellData.getValue().getValue();
-            return value == null ? null : value.getSignalProperty();
+            return value == null ? null : value.getSignalProp();
         });
 
         this.bayNameCol.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn());
@@ -234,6 +342,8 @@ public class DeviceSignalController extends Control{
             final Button delBtn = new Button("删除");
             final HBox btnBox = new HBox(2);
 
+            final Button moveUpBtn = new Button("上移");
+            final Button moveDownBtn = new Button("下移");
             final Button addBtn = new Button("新增信号");
             final Button clearBtn = new Button("清空信号");
             final Button recreateBtn = new Button("生成信号");
@@ -275,6 +385,31 @@ public class DeviceSignalController extends Control{
                 btnBox.setAlignment(Pos.CENTER);
                 btnBox.setPrefHeight(0);
                 btnBox.setMaxHeight(35);
+
+                moveUpBtn.getStyleClass().addAll(Styles.SMALL, Styles.BUTTON_OUTLINED, Styles.BG_ACCENT_EMPHASIS);
+                moveUpBtn.setOnAction(actionEvent -> {
+                    SignalNodeProp item = getItem();
+                    Integer sortIndex = item.getSortIndex();
+                    if (sortIndex == null) {
+                        JavaFxUiUtils.alertMessage(Alert.AlertType.WARNING, "直接设置序号值后再移动", Duration.seconds(3));
+                        return;
+                    }
+
+                    deviceInfoService.moveUpOrDown(item.getDeviceInfoId(), sortIndex, true);
+                    searchSignal(new ActionEvent());
+                });
+
+                moveDownBtn.getStyleClass().addAll(Styles.SMALL, Styles.BUTTON_OUTLINED, Styles.BG_ACCENT_EMPHASIS);
+                moveDownBtn.setOnAction(actionEvent -> {
+                    SignalNodeProp item = getItem();
+                    Integer sortIndex = item.getSortIndex();
+                    if (sortIndex == null) {
+                        JavaFxUiUtils.alertMessage(Alert.AlertType.WARNING, "直接设置序号值后再移动", Duration.seconds(3));
+                        return;
+                    }
+                    deviceInfoService.moveUpOrDown(item.getDeviceInfoId(), sortIndex, false);
+                    searchSignal(new ActionEvent());
+                });
 
                 addBtn.getStyleClass().addAll(Styles.SMALL, Styles.BUTTON_OUTLINED, Styles.SUCCESS);
                 addBtn.setOnAction(actionEvent -> {
@@ -331,7 +466,7 @@ public class DeviceSignalController extends Control{
                     });
                 });
 
-                box.getChildren().addAll(addBtn, clearBtn, recreateBtn);
+                box.getChildren().addAll(moveUpBtn, moveDownBtn, addBtn, clearBtn, recreateBtn);
                 box.setAlignment(Pos.CENTER);
                 // 设置高度
                 box.setPrefHeight(0);
@@ -381,12 +516,15 @@ public class DeviceSignalController extends Control{
     public static String getDeviceNodeName(DeviceInfoNodeProp item) {
         return StringUtils.isNotBlank(item.getVoltage()) ? item.getVoltage() + item.getName() : item.getName() ;
     }
-    public void searchDeviceInfoTree(DeviceInfoModel param) {
+    public void searchDeviceInfoTree(DeviceInfoModel param, Consumer<TreeItem<DeviceInfoNodeProp>> andThen) {
         serviceUtils.asyncRun(
                 () -> deviceInfoService.searchDeviceInfoTree(param),
                 (result, err) -> {
                     this.deviceTreeData.getChildren().clear();
                     this.deviceTreeData.getChildren().addAll(result.getChildren());
+                    if (andThen != null) {
+                        andThen.accept(result);
+                    }
                 }
         );
     }
@@ -432,7 +570,7 @@ public class DeviceSignalController extends Control{
         param.setType("所有".equals(deviceType) ? null : deviceType);
         param.setName(deviceName);
 
-        searchDeviceInfoTree(param);
+        searchDeviceInfoTree(param, null);
     }
 
     /**
@@ -462,6 +600,10 @@ public class DeviceSignalController extends Control{
         );
     }
 
+    /**
+     * 导出信号 {@link recalcSortButton}
+     * @param actionEvent
+     */
     public void exportSignal(ActionEvent actionEvent) {
 
         Node node = (Node) actionEvent.getTarget();
@@ -482,7 +624,7 @@ public class DeviceSignalController extends Control{
             try (OutputStream outputStream = Files.newOutputStream(file.toPath())) {
                 deviceInfoSignalService.exportDeviceSignals(selectedDeviceIds, outputStream);
             } catch (Exception e) {
-                return false;
+               throw new RuntimeException(e);
             }
             return true;
         }, (result, err) -> {
@@ -619,6 +761,11 @@ public class DeviceSignalController extends Control{
         AnchorPane.setBottomAnchor(vBox, 0.0);
         AnchorPane.setRightAnchor(vBox, 0.0);
         return modalBox;
+    }
+
+    public void recalcSortIndex() {
+        deviceInfoService.recalcSortIndex();
+        searchSignal(new ActionEvent());
     }
 
 }

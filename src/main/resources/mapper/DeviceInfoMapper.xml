@@ -13,6 +13,7 @@
         device.BAY_NAME,
         device.PATTERN_ID,
         device.SIGNAL_TEMPLATE_ID,
+        device.SORT_INDEX,
         temp.name as SIGNAL_TEMPLATE_NAME
         FROM "DEVICE_INFO" device
         LEFT JOIN SIGNAL_TEMPLATE temp on temp.id = device.signal_template_id
@@ -32,5 +33,32 @@
         </where>
         ORDER BY VOLTAGE, TYPE, NAME
     </select>
+
+    <update id="updateSortIndex">
+        <foreach collection="list" index="index" item="item" open="" close="">
+            update device_info set sort_index = #{item.sortIndex} where id = #{item.id};
+        </foreach>
+    </update>
+
+    <select id="searchPreviousOne" resultType="com.zhuofan.validator.spring.entity.DeviceInfo">
+        select
+            *
+        from device_info
+        where sort_index &lt; #{sortIndex}
+        order by SORT_INDEX desc
+        limit 1
+    </select>
+    <select id="searchLastOne" resultType="com.zhuofan.validator.spring.entity.DeviceInfo">
+        select
+            *
+        from device_info
+        where sort_index > #{sortIndex}
+        order by SORT_INDEX
+        limit 1
+    </select>
+
+    <update id="sortIndexEqualOrAfterWhichPlusOne">
+        update device_info set sort_index = sort_index + 1 where sort_index >= #{sortIndex}
+    </update>
 
 </mapper>

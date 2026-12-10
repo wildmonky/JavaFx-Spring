@@ -72,3 +72,6 @@ logging:
 data:
   json:
     substation: classpath:/data/substation.json
+
+common:
+  temporary_path: ${user.dir}/temp

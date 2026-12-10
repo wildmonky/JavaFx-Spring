@@ -45,6 +45,8 @@ public class DeviceInfo {
      */
     private String bayName;
 
+    private Integer sortIndex;
+
     @TableField(exist = false)
     private Boolean checkResult;
 

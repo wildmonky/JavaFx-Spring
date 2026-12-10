@@ -28,6 +28,11 @@ com.zhuofan.validator.JavaFxApplication
 > - 可执行 jar → `target/app.jar`
 > - exe 安装包 → `buildExe/`
 
+## 注意添加jvm参数 fesod poi
+```
+--java-options "--add-opens=org.apache.poi.ooxml/org.apache.poi.xssf.streaming=fesod.sheet"
+```
+
 ```bash
 mvn clean package
 ```

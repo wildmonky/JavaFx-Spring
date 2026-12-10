@@ -311,6 +311,9 @@
                     <outputDirectory>target/exec/</outputDirectory>
                     <finalName>app</finalName>
                     <mainClass>com.zhuofan.validator.JavaFxApplication</mainClass>
+                    <jvmArguments>
+                        --add-opens=org.apache.poi.ooxml/org.apache.poi.xssf.streaming=fesod.sheet
+                    </jvmArguments>
                 </configuration>
                 <executions>
                     <execution>
@@ -387,6 +390,14 @@
                     <validateOnMigrate>true</validateOnMigrate>
                     <validateMigrationNaming>false</validateMigrationNaming>
                     <locations>classpath:db/migration</locations>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- 关键：测试类走 classpath，避开 module-info 的 JPMS 限制 -->
+                    <useModulePath>false</useModulePath>
                 </configuration>
             </plugin>
         </plugins>

@@ -95,7 +95,7 @@ module com.zhuofan.validator {
     opens com.zhuofan.validator.javafx.service to javafx.fxml, spring.beans, spring.core;
     exports com.zhuofan.validator.javafx.controller.deviceSignal to javafx.fxml, spring.beans;
     opens com.zhuofan.validator.javafx.controller.deviceSignal to javafx.fxml, spring.core;
-    opens com.zhuofan.validator.spring.service to javafx.fxml, spring.beans, spring.core;
+    opens com.zhuofan.validator.spring.service;
     exports com.zhuofan.validator.javafx.utils.win;
     opens com.zhuofan.validator.javafx.utils.win;
 }

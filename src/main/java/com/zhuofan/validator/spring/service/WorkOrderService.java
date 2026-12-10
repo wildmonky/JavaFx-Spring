@@ -76,6 +76,7 @@ public class WorkOrderService {
             File tempFile = tempFilePath.toFile();
 
             FesodSheet.write(tempFile)
+                    .inMemory(true)
                     .withTemplate(template.getInputStream())
                     .registerWriteHandler(new WorkOrderCellWriteHandler())
                     .sheet()

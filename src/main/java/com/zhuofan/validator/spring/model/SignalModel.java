@@ -11,6 +11,8 @@ public class SignalModel extends DeviceInfoSignal {
 
     private String deviceName;
 
+    private Integer sortIndex;
+
     public SignalModel() {}
 
     public SignalModel(DeviceInfoSignal signal) {
